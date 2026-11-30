@@ -20,6 +20,9 @@ on:
       company:
         description: "Site du client (ex. dgco-fermetures.com), plusieurs séparés par des virgules. Vide = clients avec « Relevé automatique » activé."
         required: false
+      runs:
+        description: "Passages par question (1 à 5). Vide = 5, ou la variable SCAN_RUNS. 1 ou 2 suffisent pour un prospect."
+        required: false
 
 # Le robot lit le dépôt seulement : il écrit dans Supabase, jamais dans GitHub.
 permissions:
@@ -58,4 +61,4 @@ jobs:
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_ANALYSIS_MODEL: ${{ vars.GEMINI_ANALYSIS_MODEL }}
-          SCAN_RUNS: ${{ vars.SCAN_RUNS }}
+          SCAN_RUNS: ${{ inputs.runs || vars.SCAN_RUNS }}
