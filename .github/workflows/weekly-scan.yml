@@ -60,11 +60,13 @@ jobs:
 
       - name: Relevé
         # Le relevé planifié (mensuel) suit la variable SCAN_MODE (test tant qu'elle n'est pas passée à live).
-        run: npx tsx scripts/scan.ts --mode="${MODE}" ${COMPANY:+--company="$COMPANY"} ${SKIP_DONE:+--skip-done}
+        run: npx tsx scripts/scan.ts --mode="${MODE}" ${COMPANY:+--company="$COMPANY"} ${SKIP_DONE:+--skip-done} ${SETUP:+--wide-discovery}
         env:
           MODE: ${{ inputs.mode || vars.SCAN_MODE || 'test' }}
           COMPANY: ${{ inputs.company }}
           SKIP_DONE: ${{ github.event_name == 'schedule' && 'yes' || '' }}
+          # Nouveaux clients (fiche « setup ») : concurrents détectés ajoutés plus largement.
+          SETUP: ${{ inputs.setup }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

@@ -16,8 +16,8 @@ import { napConformity } from "@/lib/scores";
 import type { Company, GeoScore, Location, NapCitation, TrackedBrand } from "@/types/database";
 
 import { analyzeAnswer, findMentions, matchBrand, type BrandMatcher } from "./analyze";
-import { brandKey, brandsToAdd, discoverBrands } from "./discover";
-import type { AiClient } from "./engines";
+import { AUTO_ADD, brandKey, brandsToAdd, discoverBrands, WIDE_DISCOVERY } from "./discover";
+import type { AiClient, BrandSentiment } from "./engines";
 import { computeMetrics, mainSnippet, worstEngineErrorRate } from "./metrics";
 import { aggregateRuns, citedRuns, isUncertain, type RunDetail } from "./runs";
 import type { QuestionResult, ScanEngine, ScanSummary } from "./types";
@@ -37,6 +37,8 @@ export interface RunOptions {
   runs?: number;
   /** Passages au maximum quand le résultat hésite (5 par défaut). */
   maxRuns?: number;
+  /** Ajout élargi des concurrents détectés (prospects, peu de questions). */
+  wideDiscovery?: boolean;
   /** Saute les clients relevés en live ces 3 derniers jours (relevés planifiés de rattrapage). */
   skipDone?: boolean;
   now?: () => Date;
@@ -242,7 +244,7 @@ async function scanCompany(
 
   // ------------------------------------------------- Concurrents non suivis
   const discovered = discoverBrands(aggregate(), brands, ignoredKeys);
-  const toAdd = brandsToAdd(discovered, tracked.filter((b) => !b.ignored).length);
+  const toAdd = brandsToAdd(discovered, tracked.filter((b) => !b.ignored).length, options.wideDiscovery ? WIDE_DISCOVERY : AUTO_ADD);
   for (const d of toAdd) {
     d.added = true;
     const brand: BrandMatcher = { name: d.name, is_client: false, aliases: d.variants };
@@ -277,6 +279,27 @@ async function scanCompany(
   const errorRate = totalAnswers ? worstEngineErrorRate(results) : 1;
   const status: CompanyReport["status"] = metrics.errors === 0 ? "ok" : errorRate <= MAX_ERROR_RATE ? "partial" : "error";
   const publish = options.mode === "live" && status !== "error";
+
+  // Pilier « Sentiment de marque » : ton des réponses qui citent le client (relevé publié seulement).
+  const clientBrand = brands.find((b) => b.is_client)!;
+  let sentiment: BrandSentiment | null = null;
+  if (publish && !options.noSave && ai.brandSentiment) {
+    const excerpts = Array.from(
+      new Set(
+        results.flatMap((r) =>
+          Object.values(r.engines)
+            .filter((e) => e?.status === "cited" && e.answer)
+            .map((e) => e!.answer.slice(0, 1500)),
+        ),
+      ),
+    ).slice(0, 12);
+    try {
+      sentiment = await ai.brandSentiment(clientBrand.name, excerpts);
+      if (sentiment?.usage) addUsage("analysis", sentiment.usage);
+    } catch (e) {
+      log(`  ! sentiment : ${message(e)}`);
+    }
+  }
 
   const summary: ScanSummary = {
     ...metrics,
@@ -319,6 +342,18 @@ async function scanCompany(
   }
   if (publish) {
     await publishToCockpit(db, company, client.name, results, summary, previous, runAt, ai.engines);
+    if (sentiment) {
+      const { error: sentimentError } = await db.from("sentiment_snapshots").insert({
+        company_id: company.id,
+        source: "llm_answers",
+        positive_pct: sentiment.positive,
+        neutral_pct: sentiment.neutral,
+        critical_pct: sentiment.critical,
+        summary: sentiment.summary || null,
+        recorded_at: runAt,
+      });
+      if (sentimentError) log(`  ! sentiment : ${sentimentError.message}`);
+    }
   }
 
   const { error } = await db.from("scan_runs").insert({

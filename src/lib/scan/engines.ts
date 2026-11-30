@@ -35,6 +35,33 @@ export interface AiClient {
   ask(engine: ScanEngine, question: string, ctx: AskContext): Promise<EngineAnswer>;
   /** Entreprises recommandées dans la réponse, dans l'ordre. */
   extractBusinesses(question: string, answer: string): Promise<{ names: string[]; usage?: EngineAnswer["usage"] }>;
+  /** Tonalité des réponses qui citent le client (pilier « Sentiment de marque »), null sans modèle d'analyse. */
+  brandSentiment?(client: string, excerpts: string[]): Promise<BrandSentiment | null>;
+}
+
+export interface BrandSentiment {
+  positive: number;
+  neutral: number;
+  critical: number;
+  summary: string;
+  usage?: EngineAnswer["usage"];
+}
+
+export const SENTIMENT_PROMPT = `Tu analyses la façon dont des assistants IA (ChatGPT, Gemini) parlent d'une entreprise.
+Pour chaque extrait, juge le ton employé à propos de cette entreprise uniquement : positif (recommandée,
+qualités mises en avant), neutre (simplement citée ou décrite) ou critique (réserves, défauts, avis négatifs).
+Donne la répartition en pourcentages entiers (total 100) et une phrase de synthèse en français, factuelle,
+bienveillante, sans nommer de personne, qui dit comment les IA décrivent l'entreprise (20 mots au plus).`;
+
+/** Pourcentages entiers qui totalisent exactement 100 (écart d'arrondi reporté sur la plus grande part). */
+export function normalizeSentiment(positive: number, neutral: number, critical: number) {
+  const values = [positive, neutral, critical].map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
+  const total = values.reduce((a, b) => a + b, 0);
+  if (!total) return { positive: 0, neutral: 100, critical: 0 };
+  const scaled = values.map((v) => Math.round((v / total) * 100));
+  const max = scaled.indexOf(Math.max(...scaled));
+  scaled[max]! += 100 - scaled.reduce((a, b) => a + b, 0);
+  return { positive: scaled[0]!, neutral: scaled[1]!, critical: scaled[2]! };
 }
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
@@ -215,6 +242,40 @@ export function createAiClient(config: AiConfig): AiClient {
         ? json.businesses.filter((n): n is string => typeof n === "string" && n.trim() !== "").map((n) => n.trim())
         : [];
       return { names, usage: parsed.usage };
+    },
+
+    async brandSentiment(client, excerpts) {
+      if (!config.geminiKey || !excerpts.length) return null;
+      const text = excerpts.map((e, i) => `Extrait ${i + 1} :\n"""\n${e}\n"""`).join("\n\n");
+      const data = await postJson<GeminiResponse>(
+        geminiUrl(config.analysisModel),
+        { "x-goog-api-key": config.geminiKey },
+        {
+          contents: [{ role: "user", parts: [{ text: `${SENTIMENT_PROMPT}\n\nEntreprise : ${client}\n\n${text}` }] }],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                positive: { type: "NUMBER" },
+                neutral: { type: "NUMBER" },
+                critical: { type: "NUMBER" },
+                summary: { type: "STRING" },
+              },
+              required: ["positive", "neutral", "critical", "summary"],
+            },
+          },
+        },
+        "Sentiment",
+      );
+      const parsed = parseGemini(data);
+      const json = JSON.parse(parsed.text || "{}") as Partial<Record<"positive" | "neutral" | "critical", number>> & { summary?: string };
+      return {
+        ...normalizeSentiment(Number(json.positive), Number(json.neutral), Number(json.critical)),
+        summary: typeof json.summary === "string" ? json.summary.trim().slice(0, 300) : "",
+        usage: parsed.usage,
+      };
     },
   };
 }

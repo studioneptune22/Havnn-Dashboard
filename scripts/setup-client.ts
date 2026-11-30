@@ -6,7 +6,8 @@
  *   npx tsx scripts/setup-client.ts docs/prospects/optimumdecennale.fr.json[,autre.json]
  *   npx tsx scripts/setup-client.ts --after-scan docs/prospects/…json   # retire la note Google provisoire
  *
- * Sans effet sur un client existant, sinon d'ajouter ce qui manque : rien n'est supprimé ni remplacé.
+ * Sans effet sur un client existant, sinon d'ajouter ce qui manque : rien n'est supprimé ni remplacé,
+ * sauf l'audit technique (« audit ») : les contrôles et les fiches NAP fournis remplacent les précédents.
  * La note Google éventuelle est posée dans un relevé provisoire daté du 1er janvier 2000, que le
  * premier relevé reprend dans son score, puis retirée par --after-scan.
  */
@@ -26,6 +27,11 @@ interface ClientSheet {
   questions: string[];
   google_rating?: number | null;
   google_reviews?: number | null;
+  /** Piliers Schema.org, llms.txt et NAP de « Structure & Factualité ». */
+  audit?: {
+    checks?: { pillar: "schema" | "llms_txt"; item_key: string; label: string; status: "ok" | "warning" | "error" | "pending"; details?: string }[];
+    nap?: { platform: string; listing_url?: string | null; name_ok: boolean; address_ok: boolean; phone_ok: boolean }[];
+  };
 }
 
 const SEED_DATE = "2000-01-01T00:00:00Z";
@@ -79,6 +85,32 @@ async function setup(db: SupabaseClient, sheet: ClientSheet) {
     if (error) throw new Error(`Questions de ${sheet.name} : ${error.message}`);
   }
   console.log(`  ${brands.length - 1} concurrents, ${added.length} question(s) ajoutée(s)`);
+
+  // Audit technique : contrôles par pilier (mis à jour) et fiches NAP (remplacées).
+  const checkedAt = new Date().toISOString();
+  const checks = sheet.audit?.checks ?? [];
+  if (checks.length) {
+    const { error } = await db.from("technical_checks").upsert(
+      checks.map((c) => ({ company_id: company.id, ...c, details: c.details ?? null, checked_at: checkedAt })),
+      { onConflict: "company_id,item_key" },
+    );
+    if (error) throw new Error(`Audit de ${sheet.name} : ${error.message}`);
+  }
+  const nap = sheet.audit?.nap ?? [];
+  if (nap.length) {
+    const { error: delError } = await db
+      .from("nap_citations")
+      .delete()
+      .eq("company_id", company.id)
+      .is("location_id", null)
+      .in("platform", nap.map((n) => n.platform));
+    if (delError) throw new Error(`NAP de ${sheet.name} : ${delError.message}`);
+    const { error } = await db
+      .from("nap_citations")
+      .insert(nap.map((n) => ({ company_id: company.id, ...n, listing_url: n.listing_url ?? null, checked_at: checkedAt })));
+    if (error) throw new Error(`NAP de ${sheet.name} : ${error.message}`);
+  }
+  if (checks.length || nap.length) console.log(`  audit : ${checks.length} contrôle(s), ${nap.length} fiche(s) NAP`);
 
   // Note Google provisoire, seulement pour un client sans relevé.
   if (sheet.google_rating != null) {
