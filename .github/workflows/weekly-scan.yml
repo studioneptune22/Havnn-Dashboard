@@ -23,6 +23,9 @@ on:
       runs:
         description: "Passages par question (1 à 5). Vide = 5, ou la variable SCAN_RUNS. 1 ou 2 suffisent pour un prospect."
         required: false
+      setup:
+        description: "Fiches JSON de nouveaux clients à créer avant le relevé (ex. docs/prospects/exemple.fr.json), séparées par des virgules."
+        required: false
 
 # Le robot lit le dépôt seulement : il écrit dans Supabase, jamais dans GitHub.
 permissions:
@@ -47,6 +50,14 @@ jobs:
 
       - run: npm ci
 
+      - name: Création des nouveaux clients
+        if: ${{ inputs.setup }}
+        run: npx tsx scripts/setup-client.ts "$SETUP"
+        env:
+          SETUP: ${{ inputs.setup }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
       - name: Relevé
         # Le relevé planifié (mensuel) suit la variable SCAN_MODE (test tant qu'elle n'est pas passée à live).
         run: npx tsx scripts/scan.ts --mode="${MODE}" ${COMPANY:+--company="$COMPANY"} ${SKIP_DONE:+--skip-done}
@@ -62,3 +73,11 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_ANALYSIS_MODEL: ${{ vars.GEMINI_ANALYSIS_MODEL }}
           SCAN_RUNS: ${{ inputs.runs || vars.SCAN_RUNS }}
+
+      - name: Note Google provisoire retirée
+        if: ${{ always() && inputs.setup }}
+        run: npx tsx scripts/setup-client.ts --after-scan "$SETUP"
+        env:
+          SETUP: ${{ inputs.setup }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
