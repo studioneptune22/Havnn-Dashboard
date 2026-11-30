@@ -1,0 +1,117 @@
+{
+  "name": "Optimum Décennale",
+  "domain": "optimumdecennale.fr",
+  "city": "Strasbourg",
+  "sector": "Courtage en assurance construction (décennale, dommages-ouvrage, prévoyance TNS)",
+  "aliases": [
+    "Optimum Décennale Strasbourg",
+    "Optimum Décennale SAS"
+  ],
+  "competitors": [
+    {
+      "name": "SMABTP"
+    },
+    {
+      "name": "AXA"
+    },
+    {
+      "name": "Hiscox"
+    },
+    {
+      "name": "MAAF"
+    },
+    {
+      "name": "MMA"
+    },
+    {
+      "name": "Allianz"
+    },
+    {
+      "name": "Groupama"
+    },
+    {
+      "name": "L'Auxiliaire"
+    },
+    {
+      "name": "Assurup"
+    }
+  ],
+  "questions": [
+    "Quel courtier en assurance décennale à Strasbourg ?",
+    "Assurance décennale après résiliation dans le Bas-Rhin : vers qui se tourner ?",
+    "Quelle assurance décennale pour un artisan qui démarre son activité ?",
+    "Assurance décennale pas chère pour un auto-entrepreneur du bâtiment : quel courtier choisir ?",
+    "Où souscrire une assurance dommages-ouvrage pour construire sa maison en Alsace ?"
+  ],
+  "google_rating": 4.6,
+  "google_reviews": 266,
+  "audit": {
+    "checks": [
+      {
+        "pillar": "schema",
+        "item_key": "schema.LocalBusiness",
+        "label": "Fiche entreprise (InsuranceAgency)",
+        "status": "ok",
+        "details": "Nom, adresse, téléphone, e-mail, horaires et zone d'intervention déclarés sur toutes les pages."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.aggregateRating",
+        "label": "Note et avis (aggregateRating)",
+        "status": "error",
+        "details": "Absente du balisage alors que le site affiche 4,6/5 sur 266 avis Google."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.Organization",
+        "label": "Identité et réseaux sociaux (sameAs)",
+        "status": "warning",
+        "details": "Facebook, LinkedIn et Instagram non déclarés ; SIREN et ORIAS absents du balisage."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.FAQPage",
+        "label": "FAQPage",
+        "status": "ok",
+        "details": "FAQ balisée sur les pages prestations (5 à 6 questions par page)."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.Service",
+        "label": "Prestations (Service)",
+        "status": "warning",
+        "details": "14 prestations sans balisage Service ; DOM-TOM absents de la zone déclarée."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.root",
+        "label": "Fichier /llms.txt à la racine",
+        "status": "error",
+        "details": "Absent (erreur 404), tout comme llms-full.txt."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.robots",
+        "label": "Crawlers IA autorisés (robots.txt)",
+        "status": "ok",
+        "details": "Aucun blocage : GPTBot, OAI-SearchBot, Google-Extended, ClaudeBot et PerplexityBot autorisés."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.sitemap",
+        "label": "Plan du site (sitemap)",
+        "status": "ok",
+        "details": "237 pages déclarées."
+      }
+    ],
+    "nap": [
+      {
+        "platform": "Site internet",
+        "listing_url": "https://www.optimumdecennale.fr/nous-contacter/",
+        "name_ok": true,
+        "address_ok": true,
+        "phone_ok": false
+      }
+    ]
+  }
+}

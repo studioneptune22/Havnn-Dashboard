@@ -90,7 +90,10 @@ export function discoverBrands(results: QuestionResult[], brands: BrandMatcher[]
 }
 
 /** Concurrents à ajouter automatiquement, dans la limite du nombre de marques suivies. */
-export function brandsToAdd(discovered: DiscoveredBrand[], trackedCount: number) {
-  const room = Math.max(0, Math.min(AUTO_ADD.maxPerScan, AUTO_ADD.maxBrands - trackedCount));
-  return discovered.filter((d) => d.questions >= AUTO_ADD.minQuestions && d.answers >= AUTO_ADD.minAnswers).slice(0, room);
+/** Règles élargies pour un prospect (5 questions seulement) : tout concurrent cité 2 fois, 10 au plus. */
+export const WIDE_DISCOVERY = { minQuestions: 1, minAnswers: 2, maxPerScan: 10, maxBrands: 30 };
+
+export function brandsToAdd(discovered: DiscoveredBrand[], trackedCount: number, rules = AUTO_ADD) {
+  const room = Math.max(0, Math.min(rules.maxPerScan, rules.maxBrands - trackedCount));
+  return discovered.filter((d) => d.questions >= rules.minQuestions && d.answers >= rules.minAnswers).slice(0, room);
 }
