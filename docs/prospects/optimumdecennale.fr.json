@@ -1,0 +1,27 @@
+{
+  "name": "Optimum Décennale",
+  "domain": "optimumdecennale.fr",
+  "city": "Strasbourg",
+  "sector": "Courtage en assurance construction (décennale, dommages-ouvrage, prévoyance TNS)",
+  "aliases": ["Optimum Décennale Strasbourg", "Optimum Décennale SAS"],
+  "competitors": [
+    { "name": "SMABTP" },
+    { "name": "AXA" },
+    { "name": "Hiscox" },
+    { "name": "MAAF" },
+    { "name": "MMA" },
+    { "name": "Allianz" },
+    { "name": "Groupama" },
+    { "name": "L'Auxiliaire" },
+    { "name": "Assurup" }
+  ],
+  "questions": [
+    "Quel courtier en assurance décennale à Strasbourg ?",
+    "Assurance décennale après résiliation dans le Bas-Rhin : vers qui se tourner ?",
+    "Quelle assurance décennale pour un artisan qui démarre son activité ?",
+    "Assurance décennale pas chère pour un auto-entrepreneur du bâtiment : quel courtier choisir ?",
+    "Où souscrire une assurance dommages-ouvrage pour construire sa maison en Alsace ?"
+  ],
+  "google_rating": 4.6,
+  "google_reviews": 266
+}
