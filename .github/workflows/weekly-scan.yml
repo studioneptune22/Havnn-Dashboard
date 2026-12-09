@@ -23,6 +23,9 @@ on:
       runs:
         description: "Passages par question (1 à 5). Vide = 5, ou la variable SCAN_RUNS. 1 ou 2 suffisent pour un prospect."
         required: false
+      journal:
+        description: "Fiches JSON d'entrées datées à ajouter au journal (ex. docs/journal/exemple.fr.json). Rempli : pas de relevé."
+        required: false
       setup:
         description: "Fiches JSON de nouveaux clients à créer avant le relevé (ex. docs/prospects/exemple.fr.json), séparées par des virgules."
         required: false
@@ -50,6 +53,14 @@ jobs:
 
       - run: npm ci
 
+      - name: Journal
+        if: ${{ inputs.journal }}
+        run: npx tsx scripts/add-journal.ts "$JOURNAL"
+        env:
+          JOURNAL: ${{ inputs.journal }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
       - name: Création des nouveaux clients
         if: ${{ inputs.setup }}
         run: npx tsx scripts/setup-client.ts "$SETUP"
@@ -59,6 +70,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Relevé
+        if: ${{ !inputs.journal }}
         # Le relevé planifié (mensuel) suit la variable SCAN_MODE (test tant qu'elle n'est pas passée à live).
         run: npx tsx scripts/scan.ts --mode="${MODE}" ${COMPANY:+--company="$COMPANY"} ${SKIP_DONE:+--skip-done} ${SETUP:+--wide-discovery}
         env:

@@ -1,0 +1,53 @@
+{
+  "domain": "dgco-fermetures.com",
+  "entries": [
+    {
+      "date": "2026-10-02",
+      "title": "Article publié : « Qui est Gaël Kuhn, fondateur de DG&CO Fermetures ? »",
+      "description": "Portrait vidéo du fondateur sur le blog : un visage et une expertise identifiés, des signaux de confiance que les IA reprennent pour présenter l'entreprise.",
+      "category": "content"
+    },
+    {
+      "date": "2026-10-05",
+      "title": "Article publié : « PVC, bois ou alu : quel matériau choisir pour vos fenêtres ? »",
+      "description": "Réponse détaillée à la question la plus posée avant un remplacement de fenêtres, un sujet que les clients posent aussi à ChatGPT et Gemini.",
+      "category": "content"
+    },
+    {
+      "date": "2026-10-27",
+      "title": "Article publié : « Peut-on changer ses fenêtres en hiver ? Oui, et voici comment »",
+      "description": "Contenu de saison qui répond à une question fréquente de l'automne et positionne DG&CO sur les travaux d'hiver.",
+      "category": "content"
+    },
+    {
+      "date": "2026-11-03",
+      "title": "Article publié : « Après une effraction : comment nous remplaçons et sécurisons une porte-fenêtre »",
+      "description": "Cas concret d'intervention après effraction : met en avant le savoir-faire sécurité et l'urgence.",
+      "category": "content"
+    },
+    {
+      "date": "2026-11-10",
+      "title": "Article publié : « Mettre ses fenêtres en « mode hiver » : bon réflexe ou idée reçue ? »",
+      "description": "Réponse d'expert à une idée reçue très partagée sur les réseaux sociaux, au format question-réponse apprécié des IA.",
+      "category": "content"
+    },
+    {
+      "date": "2026-11-17",
+      "title": "Article publié : « Baie coulissante levante : 5 bonnes raisons de l'adopter, même en rénovation »",
+      "description": "Mise en avant d'un produit à forte valeur, en construction neuve comme en rénovation.",
+      "category": "content"
+    },
+    {
+      "date": "2026-11-24",
+      "title": "Article publié : « Vrai ou faux : 7 idées reçues sur les fenêtres passées au crible »",
+      "description": "Format vrai ou faux : des réponses courtes et claires, faciles à reprendre par les IA.",
+      "category": "content"
+    },
+    {
+      "date": "2026-11-30",
+      "title": "Article publié : « Boucher ses grilles d'aération en hiver : l'erreur qui coûte cher »",
+      "description": "Conseil pratique de saison sur la ventilation des fenêtres, qui renforce le rôle de conseil de DG&CO.",
+      "category": "content"
+    }
+  ]
+}
