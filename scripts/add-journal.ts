@@ -5,7 +5,7 @@
  *   npx tsx scripts/add-journal.ts docs/journal/dgco-fermetures.com.json
  *
  * Fiche : { "domain": "…", "entries": [{ "date": "2026-11-30", "title": "…", "description": "…", "category": "content" }] }
- * Une entrée dont le titre existe déjà dans le journal du client n'est pas ajoutée une seconde fois.
+ * Une entrée déjà présente dans le journal du client (même titre, même jour) n'est pas ajoutée une seconde fois.
  */
 
 import { readFileSync } from "node:fs";
@@ -39,9 +39,10 @@ async function main() {
     if (error) throw new Error(error.message);
     if (!company) throw new Error(`${file} : aucun client avec le site ${domain}`);
 
-    const { data: existing, error: readError } = await db.from("activity_logs").select("title").eq("company_id", company.id);
+    const { data: existing, error: readError } = await db.from("activity_logs").select("title, created_at").eq("company_id", company.id);
     if (readError) throw new Error(readError.message);
-    const titles = new Set((existing ?? []).map((e) => e.title as string));
+    const key = (title: string, createdAt: string) => `${new Date(createdAt).toISOString().slice(0, 10)} ${title}`;
+    const present = new Set((existing ?? []).map((e) => key(e.title as string, e.created_at as string)));
 
     const rows = sheet.entries.map((e) => {
       const createdAt = journalTimestamp(e.date);
@@ -49,7 +50,7 @@ async function main() {
       if (!CATEGORIES.includes(e.category)) throw new Error(`${file} : catégorie inconnue (${e.category})`);
       return { company_id: company.id, title: e.title.trim(), description: e.description?.trim() || null, category: e.category, created_at: createdAt };
     });
-    const added = rows.filter((r) => !titles.has(r.title));
+    const added = rows.filter((r) => !present.has(key(r.title, r.created_at)));
     if (added.length) {
       const { error: insertError } = await db.from("activity_logs").insert(added);
       if (insertError) throw new Error(insertError.message);
