@@ -26,7 +26,14 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   const supabase = createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: "Identifiants incorrects. Vérifiez votre email et votre mot de passe." };
+  if (error) {
+    // Seul un refus d'identifiants est la faute de l'utilisateur ; le reste (base en pause, réseau) ne l'est pas.
+    if (error.code === "invalid_credentials" || error.status === 400) {
+      return { error: "Identifiants incorrects. Vérifiez votre email et votre mot de passe." };
+    }
+    console.error("Connexion impossible", error.status, error.code, error.message);
+    return { error: "Le service de connexion ne répond pas pour le moment. Réessayez dans quelques minutes." };
+  }
 
   redirect(next);
 }
