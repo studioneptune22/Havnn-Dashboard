@@ -1,0 +1,86 @@
+{
+  "name": "Habitat Travaux",
+  "domain": "mon-habitat-travaux.fr",
+  "city": "Furdenheim",
+  "sector": "Entreprise du bâtiment tous corps d'état (rénovation, construction, clé en main)",
+  "aliases": [
+    "Mon Habitat Travaux"
+  ],
+  "competitors": [],
+  "questions": [
+    "Quelle entreprise de rénovation tous corps d'état dans le Kochersberg ?",
+    "Quelle entreprise pour rénover une grange près de Strasbourg ?",
+    "Quelle entreprise pour une rénovation complète d'appartement clé en main à Strasbourg ?",
+    "Qui peut faire une salle de bain clé en main à Strasbourg ?",
+    "Quelle entreprise pour une extension de maison dans le Bas-Rhin ?"
+  ],
+  "audit": {
+    "checks": [
+      {
+        "pillar": "schema",
+        "item_key": "schema.LocalBusiness",
+        "label": "Fiche entreprise locale (LocalBusiness)",
+        "status": "error",
+        "details": "Absente : ni adresse, ni téléphone, ni horaires, ni zone d'intervention déclarés."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.Organization",
+        "label": "Organization",
+        "status": "warning",
+        "details": "Présente sur l'accueil seulement, réduite au nom et à l'adresse du site."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.aggregateRating",
+        "label": "Note et avis (aggregateRating)",
+        "status": "error",
+        "details": "Absente alors que 41 avis Google sont affichés sur le site."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.FAQPage",
+        "label": "FAQPage",
+        "status": "error",
+        "details": "Aucune FAQ sur le site."
+      },
+      {
+        "pillar": "schema",
+        "item_key": "schema.Service",
+        "label": "Prestations (Service)",
+        "status": "error",
+        "details": "11 prestations (rénovation, construction, clé en main) sans balisage."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.root",
+        "label": "Fichier /llms.txt à la racine",
+        "status": "error",
+        "details": "Absent (erreur 404), tout comme llms-full.txt."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.robots",
+        "label": "Crawlers IA autorisés (robots.txt)",
+        "status": "ok",
+        "details": "Aucun blocage : GPTBot, OAI-SearchBot, Google-Extended, ClaudeBot et PerplexityBot autorisés."
+      },
+      {
+        "pillar": "llms_txt",
+        "item_key": "llms_txt.sitemap",
+        "label": "Plan du site (sitemap)",
+        "status": "ok",
+        "details": "81 pages déclarées."
+      }
+    ],
+    "nap": [
+      {
+        "platform": "Site internet",
+        "listing_url": "https://mon-habitat-travaux.fr/nous-contacter/",
+        "name_ok": true,
+        "address_ok": true,
+        "phone_ok": true
+      }
+    ]
+  }
+}

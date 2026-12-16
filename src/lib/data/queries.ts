@@ -184,7 +184,7 @@ export async function getCockpitData(companyId: string, period: Period): Promise
       .select("*")
       .eq("company_id", companyId)
       .order("recorded_at", { ascending: false })
-      .limit(10)
+      .limit(60)
       .returns<ShareOfVoice[]>(),
     supabase
       .from("activity_logs")
@@ -202,9 +202,11 @@ export async function getCockpitData(companyId: string, period: Period): Promise
   // Ne garder que le dernier scan de part de voix
   const sov = sovRes.data ?? [];
   const lastScan = sov[0]?.recorded_at;
+  // Le client d'abord, puis les concurrents du plus cité au moins cité (30 marques suivies au plus).
+  const cited = (s: ShareOfVoice) => (s.chatgpt_mentions ?? 0) + (s.gemini_mentions ?? 0) + (s.perplexity_mentions ?? 0);
   const shareOfVoice = sov
     .filter((s) => s.recorded_at === lastScan)
-    .sort((a, b) => Number(b.is_client) - Number(a.is_client));
+    .sort((a, b) => Number(b.is_client) - Number(a.is_client) || cited(b) - cited(a));
 
   return {
     scores: all.filter((s) => s.recorded_at >= start),

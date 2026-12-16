@@ -16,9 +16,9 @@ import { napConformity } from "@/lib/scores";
 import type { Company, GeoScore, Location, NapCitation, TrackedBrand } from "@/types/database";
 
 import { analyzeAnswer, findMentions, matchBrand, type BrandMatcher } from "./analyze";
-import { brandKey, brandsToAdd, discoverBrands } from "./discover";
-import type { AiClient } from "./engines";
-import { computeMetrics, mainSnippet } from "./metrics";
+import { AUTO_ADD, brandKey, brandsToAdd, discoverBrands, WIDE_DISCOVERY } from "./discover";
+import type { AiClient, BrandSentiment } from "./engines";
+import { computeMetrics, mainSnippet, worstEngineErrorRate } from "./metrics";
 import { aggregateRuns, citedRuns, isUncertain, type RunDetail } from "./runs";
 import type { QuestionResult, ScanEngine, ScanSummary } from "./types";
 
@@ -37,6 +37,10 @@ export interface RunOptions {
   runs?: number;
   /** Passages au maximum quand le résultat hésite (5 par défaut). */
   maxRuns?: number;
+  /** Ajout élargi des concurrents détectés (prospects, peu de questions). */
+  wideDiscovery?: boolean;
+  /** Saute les clients relevés en live ces 3 derniers jours (relevés planifiés de rattrapage). */
+  skipDone?: boolean;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -48,7 +52,7 @@ export interface CompanyReport {
   detail?: string;
 }
 
-/** Au-delà de 25 % de réponses en erreur, un relevé live n'est pas publié dans le Cockpit. */
+/** Au-delà de 25 % de réponses en erreur sur un moteur, un relevé live n'est pas publié dans le Cockpit. */
 const MAX_ERROR_RATE = 0.25;
 const DEFAULT_MAX_QUESTIONS = 30;
 const DEFAULT_RUNS = 5;
@@ -70,6 +74,18 @@ async function pool<T, R>(items: T[], size: number, fn: (item: T, index: number)
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Fenêtre des rattrapages : un relevé live publié depuis moins de 3 jours compte comme le relevé du mois. */
+const CATCH_UP_WINDOW_MS = 3 * 24 * 3600 * 1000;
+
+/**
+ * Clients ayant déjà un relevé live publié (ok ou partiel) dans les 3 derniers jours. Un relevé lancé
+ * à la main plus tôt dans le mois n'empêche pas le relevé du 27.
+ */
+export function scannedRecently(runs: { company_id: string; created_at: string }[], now: Date): Set<string> {
+  const since = now.getTime() - CATCH_UP_WINDOW_MS;
+  return new Set(runs.filter((r) => new Date(r.created_at).getTime() >= since).map((r) => r.company_id));
+}
 
 export async function runScan(db: SupabaseClient, ai: AiClient, options: RunOptions): Promise<CompanyReport[]> {
   const log = options.log ?? console.log;
@@ -93,8 +109,25 @@ export async function runScan(db: SupabaseClient, ai: AiClient, options: RunOpti
     return [];
   }
 
+  let done = new Set<string>();
+  if (options.skipDone) {
+    const { data: runs, error: runsError } = await db
+      .from("scan_runs")
+      .select("company_id, created_at")
+      .eq("mode", "live")
+      .in("status", ["ok", "partial"])
+      .in("company_id", companies.map((c) => c.id));
+    if (runsError) throw new Error(`Lecture des relevés : ${runsError.message}`);
+    done = scannedRecently(runs ?? [], now());
+  }
+
   const reports: CompanyReport[] = [];
   for (const company of companies) {
+    if (done.has(company.id)) {
+      log(`⏭ ${company.name} : déjà relevé ces derniers jours`);
+      reports.push({ company: company.name, status: "skipped", detail: "déjà relevé ces derniers jours" });
+      continue;
+    }
     try {
       reports.push(await scanCompany(db, ai, company, options, now, log));
     } catch (e) {
@@ -211,7 +244,7 @@ async function scanCompany(
 
   // ------------------------------------------------- Concurrents non suivis
   const discovered = discoverBrands(aggregate(), brands, ignoredKeys);
-  const toAdd = brandsToAdd(discovered, tracked.filter((b) => !b.ignored).length);
+  const toAdd = brandsToAdd(discovered, tracked.filter((b) => !b.ignored).length, options.wideDiscovery ? WIDE_DISCOVERY : AUTO_ADD);
   for (const d of toAdd) {
     d.added = true;
     const brand: BrandMatcher = { name: d.name, is_client: false, aliases: d.variants };
@@ -242,9 +275,31 @@ async function scanCompany(
   const metrics = computeMetrics(results, brands, { googleRating, napConformity: nap.score });
 
   const totalAnswers = metrics.answers + metrics.errors;
-  const errorRate = totalAnswers ? metrics.errors / totalAnswers : 1;
+  // Un moteur presque muet (crédit épuisé, quota) fausserait le score même si l'autre a répondu.
+  const errorRate = totalAnswers ? worstEngineErrorRate(results) : 1;
   const status: CompanyReport["status"] = metrics.errors === 0 ? "ok" : errorRate <= MAX_ERROR_RATE ? "partial" : "error";
   const publish = options.mode === "live" && status !== "error";
+
+  // Pilier « Sentiment de marque » : ton des réponses qui citent le client (relevé publié seulement).
+  const clientBrand = brands.find((b) => b.is_client)!;
+  let sentiment: BrandSentiment | null = null;
+  if (publish && !options.noSave && ai.brandSentiment) {
+    const excerpts = Array.from(
+      new Set(
+        results.flatMap((r) =>
+          Object.values(r.engines)
+            .filter((e) => e?.status === "cited" && e.answer)
+            .map((e) => e!.answer.slice(0, 1500)),
+        ),
+      ),
+    ).slice(0, 12);
+    try {
+      sentiment = await ai.brandSentiment(clientBrand.name, excerpts);
+      if (sentiment?.usage) addUsage("analysis", sentiment.usage);
+    } catch (e) {
+      log(`  ! sentiment : ${message(e)}`);
+    }
+  }
 
   const summary: ScanSummary = {
     ...metrics,
@@ -269,7 +324,8 @@ async function scanCompany(
 
   // ------------------------------------------------------------------ Écritures
   const runAt = now().toISOString();
-  if (toAdd.length) {
+  // Un relevé en échec ne rajoute pas de concurrents : ils viendraient de réponses incomplètes.
+  if (toAdd.length && status !== "error") {
     const maxOrder = tracked.reduce((m, b) => Math.max(m, b.sort_order ?? 0), 0);
     const { error: brandError } = await db.from("tracked_brands").upsert(
       toAdd.map((d, i) => ({
@@ -286,6 +342,18 @@ async function scanCompany(
   }
   if (publish) {
     await publishToCockpit(db, company, client.name, results, summary, previous, runAt, ai.engines);
+    if (sentiment) {
+      const { error: sentimentError } = await db.from("sentiment_snapshots").insert({
+        company_id: company.id,
+        source: "llm_answers",
+        positive_pct: sentiment.positive,
+        neutral_pct: sentiment.neutral,
+        critical_pct: sentiment.critical,
+        summary: sentiment.summary || null,
+        recorded_at: runAt,
+      });
+      if (sentimentError) log(`  ! sentiment : ${sentimentError.message}`);
+    }
   }
 
   const { error } = await db.from("scan_runs").insert({
